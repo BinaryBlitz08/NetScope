@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NetScope — Real-Time Network Dashboard</title>
+  <meta name="description" content="Real-time network topology discovery and anomaly detection dashboard. Live device graph, latency heatmap, and security alerts." />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/vis/4.21.0/vis.min.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/vis/4.21.0/vis.min.css" />
+
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.4/socket.io.min.js"></script>
+
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+
+  <header class="header">
+    <div class="header-brand">
+      <div class="brand-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="3"/>
+          <circle cx="4"  cy="6"  r="2"/>
+          <circle cx="20" cy="6"  r="2"/>
+          <circle cx="4"  cy="18" r="2"/>
+          <circle cx="20" cy="18" r="2"/>
+          <line x1="6"  y1="6.5" x2="10" y2="11"/>
+          <line x1="18" y1="6.5" x2="14" y2="11"/>
+          <line x1="6"  y1="17.5" x2="10" y2="13"/>
+          <line x1="18" y1="17.5" x2="14" y2="13"/>
+        </svg>
+      </div>
+      <div>
+        <h1 class="brand-title">NetScope</h1>
+        <p class="brand-sub">Real-Time Network Topology Dashboard</p>
+      </div>
+    </div>
+
+    <div class="stats-bar">
+      <div class="stat-card" id="stat-online">
+        <span class="stat-dot online"></span>
+        <div>
+          <span class="stat-value" id="stat-online-count">0</span>
+          <span class="stat-label">Online</span>
+        </div>
+      </div>
+      <div class="stat-card" id="stat-total">
+        <span class="stat-dot"></span>
+        <div>
+          <span class="stat-value" id="stat-total-count">0</span>
+          <span class="stat-label">Total</span>
+        </div>
+      </div>
+      <div class="stat-card">
+        <span class="stat-dot links"></span>
+        <div>
+          <span class="stat-value" id="stat-links-count">0</span>
+          <span class="stat-label">Links</span>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div>
+          <span class="stat-value mono" id="stat-uptime">--:--:--</span>
+          <span class="stat-label">Uptime</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="header-controls">
+      <div class="conn-indicator" id="conn-indicator">
+        <span class="conn-dot" id="conn-dot"></span>
+        <span id="conn-label">Connecting…</span>
+      </div>
+      <button class="btn-glass" id="btn-physics" title="Toggle physics">⚡ Physics</button>
+      <button class="btn-glass" id="btn-fit" title="Fit graph">⊞ Fit</button>
+    </div>
+  </header>
+
+  <main class="dashboard">
+
+    <section class="panel panel-graph" id="panel-graph">
+      <div class="panel-header">
+        <h2 class="panel-title">
+          <span class="panel-icon">◈</span> Network Topology
+        </h2>
+        <span class="panel-badge" id="graph-device-count">0 nodes</span>
+      </div>
+      <div id="graph-container"></div>
+
+      <div class="node-detail" id="node-detail" style="display:none;">
+        <button class="node-detail-close" id="node-detail-close">✕</button>
+        <h3 id="nd-hostname">—</h3>
+        <div class="nd-grid">
+          <span class="nd-key">IP</span>       <span class="nd-val mono" id="nd-ip">—</span>
+          <span class="nd-key">MAC</span>      <span class="nd-val mono" id="nd-mac">—</span>
+          <span class="nd-key">Vendor</span>   <span class="nd-val" id="nd-vendor">—</span>
+          <span class="nd-key">Status</span>   <span class="nd-val" id="nd-status">—</span>
+          <span class="nd-key">Latency</span>  <span class="nd-val mono" id="nd-latency">—</span>
+          <span class="nd-key">Last seen</span><span class="nd-val mono" id="nd-lastseen">—</span>
+        </div>
+      </div>
+    </section>
+
+    <aside class="sidebar">
+
+      <section class="panel panel-devices">
+        <div class="panel-header">
+          <h2 class="panel-title"><span class="panel-icon">▣</span> Devices</h2>
+          <span class="panel-badge" id="device-list-count">0</span>
+        </div>
+        <div class="device-list" id="device-list">
+          <p class="empty-msg">Scanning network…</p>
+        </div>
+      </section>
+
+      <section class="panel panel-alerts">
+        <div class="panel-header">
+          <h2 class="panel-title"><span class="panel-icon">⚠</span> Alerts</h2>
+          <div class="alert-header-actions">
+            <span class="panel-badge alert-badge" id="alert-count">0</span>
+            <button class="btn-ghost" id="btn-clear-alerts">Clear</button>
+          </div>
+        </div>
+        <div class="alert-list" id="alert-list">
+          <p class="empty-msg">No alerts yet.</p>
+        </div>
+      </section>
+
+    </aside>
+  </main>
+
+  <section class="panel panel-heatmap">
+    <div class="panel-header">
+      <h2 class="panel-title"><span class="panel-icon">▦</span> Latency Heatmap <span class="heatmap-sub">(last 5 min)</span></h2>
+      <div class="heatmap-legend">
+        <span class="legend-label">Low</span>
+        <div class="legend-gradient"></div>
+        <span class="legend-label">High</span>
+      </div>
+    </div>
+    <div id="heatmap-container"></div>
+  </section>
+
+  <script src="/js/alerts.js"></script>
+  <script src="/js/heatmap.js"></script>
+  <script src="/js/graph.js"></script>
+  <script src="/js/app.js"></script>
+</body>
+</html>
