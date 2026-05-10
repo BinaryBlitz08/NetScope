@@ -42,12 +42,9 @@ class ICMPPinger:
                     target = ip
                     if is_link_local and self.iface:
                         if sys.platform == "darwin":
-                            # macOS requires %iface appended to link-local address instead of -I
                             target = f"{target}%{self.iface}"
-                            # macOS ping6 does NOT take a wait timeout parameter like Linux does
                             cmd = ["ping6", "-c", "1", target]
                         else:
-                            # Linux typically uses -I for link-local addresses
                             cmd = ["ping6", "-c", "1", "-W", str(timeout_sec), "-I", self.iface, target]
                     else:
                         if sys.platform == "darwin":
