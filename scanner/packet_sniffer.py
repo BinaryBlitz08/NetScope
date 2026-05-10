@@ -48,8 +48,7 @@ class PacketSniffer:
         logger.info("Packet Sniffer stopped.")
 
     def _loop(self) -> None:
-        # Always run the lsof-based connection monitor — it works even when
-        # Scapy can't see L2 frames (AP isolation, Wi-Fi hotspot, etc.)
+       
         netstat_thread = threading.Thread(
             target=self._netstat_loop, daemon=True, name="packet-sniffer-lsof"
         )
@@ -57,7 +56,6 @@ class PacketSniffer:
         logger.info("Packet Sniffer: lsof connection monitor started.")
 
         if self._try_scapy_sniff():
-            # Scapy ran and finished (stop_event was set)
             self._stop_event.set()
         else:
             logger.info("Scapy L2 sniffing unavailable — lsof monitor is the only active sniffer.")
@@ -159,7 +157,6 @@ class PacketSniffer:
                     src_mac = self._ip_to_mac_hint(src_ip)
                     dst_mac = self._ip_to_mac_hint(dst_ip)
 
-                    # If only one end resolves (e.g. local→internet), link it to gateway
                     if src_mac and not dst_mac:
                         dst_mac = self._gateway_mac
                     elif dst_mac and not src_mac:
@@ -206,9 +203,6 @@ class PacketSniffer:
 
     def _parse_lsof(self, output: str) -> list[dict]:
         results = []
-        # lsof format: "COMMAND PID USER FD TYPE DEVICE SIZE NODE NAME"
-        # NAME looks like: "[fe80::1]:443->[fe80::2]:8080 (ESTABLISHED)"
-        # or: "1.2.3.4:443->5.6.7.8:80 (ESTABLISHED)"
         pattern = re.compile(
             r"\[?([0-9a-fA-F:.]+(?:%\w+)?)\]?:(\d+)"
             r"->"
@@ -273,8 +267,6 @@ class PacketSniffer:
     def _ip_to_mac_hint(self, ip: str) -> str | None:
         try:
             if ":" in ip:
-                # Normalize: strip numeric zone IDs embedded by lsof (e.g. fe80:d::... → fe80::...)
-                # lsof encodes the interface index as a segment after fe80 e.g. "fe80:d::" = fe80:: on iface 13
                 bare_ip = re.sub(r"^(fe80):[0-9a-fA-F]+::", r"\1::", ip, flags=re.IGNORECASE)
 
                 if sys.platform == "win32":
